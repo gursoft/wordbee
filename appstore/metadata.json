@@ -11,7 +11,7 @@
     "contactPhone": "+905058245305",
     "contactEmail": "huseyingurbunar@gmail.com",
     "demoAccountRequired": false,
-    "notes": "No account or sign-in is needed.\n\nQuick test: in the Translate tab choose the languages, tap \"Download\" if shown, then tap \"Translate a photo\" and pick any screenshot with text. The translation is drawn over the original text.\n\nScreen translation: iOS does not let apps draw over other apps, so WordBee offers an App Intent for the Shortcuts app. In Shortcuts create a new shortcut with two actions: \"Take Screenshot\", then WordBee's \"Translate screenshot\". Run it on any page; the result appears in a floating window. It can be assigned to AssistiveTouch or Back Tap (steps are in the Shortcuts tab).\n\nText recognition (Vision) and translation (Apple Translation or Google ML Kit) run on the device. Screenshots are not uploaded."
+    "notes": "No account or sign-in is needed.\n\nQuick test: in the Translate tab choose the languages, tap \"Download\" if shown, then tap \"Translate a photo\" and pick any screenshot with text. The translation is drawn over the original text.\n\nScreen translation: iOS does not let apps draw over other apps, so WordBee offers an App Intent for the Shortcuts app. In the Shortcuts tab of WordBee tap \"Add the shortcut\"; it opens a ready-made shortcut with two actions: \"Take Screenshot\", then WordBee's \"Translate screenshot\". Run it on any page; the result appears in a floating window. It can be assigned to AssistiveTouch or Back Tap (steps are in the Shortcuts tab).\n\nText recognition (Vision) and translation (Apple Translation or Google ML Kit) run on the device. Screenshots are not uploaded."
   },
   "localizations": {
     "en-US": {

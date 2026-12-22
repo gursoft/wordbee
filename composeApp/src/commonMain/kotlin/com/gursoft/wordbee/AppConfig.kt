@@ -9,7 +9,7 @@ object AppConfig {
      * iOS: kendi iPhone'unuzda hazırladığınız "Translate Screen" kestirmesinin iCloud bağlantısı
      * (https://www.icloud.com/shortcuts/...). Boşken uygulama, kestirmeyi elle kurma adımlarını gösterir.
      */
-    const val SHORTCUT_URL = ""
+    const val SHORTCUT_URL = "https://www.icloud.com/shortcuts/4fb4300e5ee54191a943a3559f1902da"
 
     /** App Store / Google Play bağlantıları; boşken paylaşımda web sitesi gönderilir. */
     const val APP_STORE_URL = "https://apps.apple.com/app/id6850681924"

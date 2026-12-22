@@ -75,7 +75,10 @@ fun SetupScreen(app: AppState) {
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                Action(t("Adımları göster", "Show the steps"), Modifier.fillMaxWidth()) { app.open(Screen.Guide(main.id)) }
+                if (main.action == GuideAction.AddShortcut) {
+                    Action(t("Kestirmeyi ekle", "Add the shortcut"), Modifier.fillMaxWidth(), icon = Icons.Plus) { app.platform.openUrl(AppConfig.SHORTCUT_URL) }
+                    Action(t("Adımları göster", "Show the steps"), Modifier.fillMaxWidth(), Tone.Plain) { app.open(Screen.Guide(main.id)) }
+                } else Action(t("Adımları göster", "Show the steps"), Modifier.fillMaxWidth()) { app.open(Screen.Guide(main.id)) }
             }
             GroupTitle(if (ios) t("Çalıştırma yolu ve yardım", "Ways to run it, and help") else t("Kolaylıklar ve yardım", "Extras and help"))
             list.drop(1).forEachIndexed { i, g ->
