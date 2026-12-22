@@ -60,6 +60,23 @@ print("Fiyat planı", st)
 st, res = api("GET", f"/v1/reviewSubmissions?filter[app]={APP_ID}&filter[platform]=IOS")
 subs = res.get("data", [])
 print("Gönderimler", [(s["attributes"]["state"], s["attributes"].get("submittedDate")) for s in subs])
+if os.environ.get("SUBMIT") == "check":
+    _, res = api("GET", "/v1/apps?limit=50")
+    for x in res.get("data", []):
+        c, r = api("GET", f"/v1/apps/{x['id']}/appAvailabilityV2")
+        if c != 200: print("-", x["attributes"]["name"], "ülke seçilmemiş"); continue
+        _, t = api("GET", f"/v2/appAvailabilities/{r['data']['id']}/territoryAvailabilities?limit=200&include=territory")
+        off = [i["relationships"]["territory"]["data"]["id"] for i in t.get("data", []) if not i["attributes"].get("available")]
+        print("-", x["attributes"]["name"], "ülke:", len(t.get("data", [])), "kapalı:", off, r["data"]["attributes"])
+if os.environ.get("SUBMIT") == "countries":
+    _, res = api("GET", "/v1/territories?limit=200")
+    ids = [t["id"] for t in res["data"]]
+    must(f"Satış ülkeleri: {len(ids)}", *api("POST", "/v2/appAvailabilities", {"data": {"type": "appAvailabilities",
+        "attributes": {"availableInNewTerritories": True},
+        "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}},
+            "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % i} for i in ids]}}},
+        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % i, "attributes": {"available": True},
+            "relationships": {"territory": {"data": {"type": "territories", "id": i}}}} for i in ids]}))
 if os.environ.get("SUBMIT") != "yes": sys.exit(0)
 
 if any(s["attributes"]["state"] in ("WAITING_FOR_REVIEW", "IN_REVIEW") for s in subs):
