@@ -7,6 +7,10 @@ on:
         description: Yalnız yaş derecelendirmesi
         required: false
         default: ''
+      only_testflight:
+        description: Dahili test grubunu kur
+        required: false
+        default: ''
       only_builds:
         description: Yalnız derleme / TestFlight durumu
         required: false
@@ -37,4 +41,4 @@ jobs:
           ONLY_AGE: ${{ inputs.only_age }}
         run: |
           pip install --quiet pyjwt cryptography
-          if [ -n "${{ inputs.only_builds }}" ]; then python3 scripts/asc_builds.py; elif [ -n "${{ inputs.only_price }}" ]; then python3 scripts/asc_price.py; else python3 scripts/asc_metadata.py; fi
+          if [ -n "${{ inputs.only_testflight }}" ]; then python3 scripts/asc_testflight.py; elif [ -n "${{ inputs.only_builds }}" ]; then python3 scripts/asc_builds.py; elif [ -n "${{ inputs.only_price }}" ]; then python3 scripts/asc_price.py; else python3 scripts/asc_metadata.py; fi
