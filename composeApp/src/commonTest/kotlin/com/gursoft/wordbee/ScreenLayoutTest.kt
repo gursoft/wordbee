@@ -62,6 +62,20 @@ class ScreenLayoutTest {
         assertEquals(1, r.map { it.fontSize }.distinct().size, r.joinToString { "${it.fontSize}" })
     }
 
+    /** Telefonda görülen hata: cümlesi satır sonunda biten paragraf üç parçaya bölünüyordu. */
+    @Test fun sentencesOfOneParagraphStayTogether() = assertEquals(
+        2, texts(
+            line("One night the lamp went out during a storm.", 100, 1422, 1052, 1470), line("Clara lit a candle and opened the window.", 100, 1494, 998, 1542),
+            line("The bees were humming so loudly that a", 100, 1566, 976, 1614), line("fishing boat heard them.", 100, 1638, 640, 1686),
+            line("The next day, the captain came ashore with", 100, 1758, 1036, 1806),
+        ).size,
+    )
+
+    @Test fun shortcutBannerIsSkipped() = assertEquals(
+        listOf("Every morning Clara climbed the stairs"),
+        texts(line("Arkaya Dokunma", 455, 175, 710, 210), line("WordBee", 516, 222, 654, 250), line("Every morning Clara climbed the stairs", 100, 420, 1000, 468)),
+    )
+
     @Test fun colonDoesNotEndTheSentence() = assertEquals(
         1, texts(line("E300: History: America:", 564, 1890, 1070, 1938), line("Revolution to the Civil", 564, 1962, 1030, 2010), line("War (1783-1861)", 564, 2034, 925, 2082)).size,
     )

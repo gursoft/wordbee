@@ -50,7 +50,7 @@ object ScreenLayout {
      * @param topInset durum çubuğunun yüksekliği; tamamen bunun içinde kalan yazılar çevrilmez
      */
     fun regions(lines: List<OcrLine>, imageWidth: Int, imageHeight: Int, topInset: Float, measurer: TextMeasurer): List<TextRegion> {
-        val usable = lines.filter { it.width > 1f && it.height > 1f && it.bottom > topInset && it.text.isNotBlank() }
+        val usable = withoutBanner(lines.filter { it.width > 1f && it.height > 1f && it.bottom > topInset && it.text.isNotBlank() }, imageHeight)
         val groups = group(joinRows(usable)).filter { g -> g.any { isTranslatable(it.text) } }
         val rects = groups.map { padded(it, imageWidth, imageHeight, topInset) }
         val sizes = evenOut(groups.map { fontSize(it, measurer) })
@@ -67,6 +67,12 @@ object ScreenLayout {
                 fontSize = sizes[i], linePitch = if (g.size > 1) (g.last().bottom - g.first().bottom) / (g.size - 1) else 0f, lineCount = g.size, centered = isCentered(g, imageWidth),
             )
         }
+    }
+
+    /** Kestirme çalışınca iPhone'un üstte gösterdiği "Arkaya Dokunma / WordBee" bildirimi sayfaya ait değildir. */
+    private fun withoutBanner(lines: List<OcrLine>, imageHeight: Int): List<OcrLine> {
+        val name = lines.firstOrNull { it.bottom < imageHeight * 0.12f && ' ' !in it.text.trim() && it.text.trim().startsWith("WordB") } ?: return lines
+        return lines.filter { it !== name && !(it.top < name.top && name.top - it.bottom < name.height && overlap(it, name) > name.width * 0.5f) }
     }
 
     /** Yalnız sayı, adres ya da simge olan satırlar çevrilmeden kalır. */
@@ -126,7 +132,7 @@ object ScreenLayout {
         // Satır aralığı paragraf boyunca değişmez
         if (group.size > 1) {
             val pitch = (prev.bottom - group.first().bottom) / (group.size - 1)
-            if (next.bottom - prev.bottom > pitch * 1.3f) return false
+            if (next.bottom - prev.bottom > pitch * 1.4f) return false
         }
         if (overlap(prev, next) < min(prev.width, next.width) * 0.6f) return false
         val left = group.minOf { it.left }
@@ -137,8 +143,11 @@ object ScreenLayout {
         if (startsItem(next.text)) return false
         val start = next.text.trim().first()
         val newSentence = start.isUpperCase() || start.isDigit()
-        // Satır sonunda biten cümle: ayırmak çeviriyi bozmaz, "Devamını oku" gibi bağlantıları korur
-        if (newSentence && prev.text.trim().last() in ".!?…") return false
+        // Satır sonunda biten cümle: sıkı dizilmiş uzun satırlar aynı paragraftır, "Devamını oku" gibi kısa bağlantılar değildir
+        if (prev.text.trim().trimEnd('"', '”', '’', '»').lastOrNull()?.let { it in ".!?…" } == true) {
+            val prose = leftAligned && gap < h * 0.75f && words(prev.text) >= 4 && words(next.text) >= 4
+            if (newSentence) return prose
+        }
         // Büyük harfle başlayan kısa satırlar menü ya da düğmedir
         if (newSentence && words(prev.text) <= 2 && words(next.text) <= 2) return false
         // Aynı hizada yan yana sütunlar (tablo, düğme sırası): önceki satırın yanında başka yazı varsa birleştirme
