@@ -148,13 +148,16 @@ enum ScreenTranslator {
                 if text.isEmpty || text == r.text { continue }
                 let colors = ScreenLayout.shared.colors(region: r, imageWidth: Int32(cg.width), imageHeight: Int32(cg.height), reader: pixels)
                 let base = CGFloat(r.fontSize), pad = base * 0.2
-                let left = CGFloat(r.left), top = CGFloat(r.top), right = CGFloat(r.right), bottom = CGFloat(r.bottom)
-                let limit = max(bottom, CGFloat(r.maxBottom)), width = max(base, right - left - pad * 2)
+                let top = CGFloat(r.top), bottom = CGFloat(r.bottom), limit = max(bottom, CGFloat(r.maxBottom))
+                let spare = CGFloat(ScreenLayout.shared.spare(region: r, background: colors.background, imageWidth: Int32(cg.width), imageHeight: Int32(cg.height), reader: pixels))
+                let left = CGFloat(r.left) - (r.centered ? spare : 0), right = CGFloat(r.right) + spare
+                let width = max(base, right - left - pad * 2)
 
-                func string(_ s: CGFloat) -> NSAttributedString {
+                func string(_ s: CGFloat, _ extra: CGFloat = 0) -> NSAttributedString {
                     let p = NSMutableParagraphStyle()
                     p.alignment = r.centered ? .center : .natural
                     p.lineBreakMode = .byWordWrapping
+                    p.lineSpacing = extra
                     return NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: s), .foregroundColor: color(colors.foreground), .paragraphStyle: p])
                 }
                 func measure(_ a: NSAttributedString) -> CGSize {
@@ -167,8 +170,16 @@ enum ScreenTranslator {
                     s *= 0.94
                     a = string(s); m = measure(a)
                 }
+                // Boş yer kaldıysa satır aralığı özgün metne yaklaşır
+                let line = UIFont.systemFont(ofSize: s).lineHeight
+                let count = max(1, (m.height / line).rounded())
+                let extra = min((bottom - top - m.height) / count, CGFloat(r.linePitch) - line)
+                if count > 1 && extra > 0 { a = string(s, extra); m = measure(a) }
                 let end = max(bottom, min(top + m.height, limit))
-                let box = CGRect(x: left, y: top, width: right - left, height: end - top)
+                // Zemin yalnız özgün yazıyı ve çevirinin kapladığı yeri örter
+                let x0 = r.centered ? min(CGFloat(r.left), (left + right - m.width) / 2 - pad) : CGFloat(r.left)
+                let x1 = r.centered ? max(CGFloat(r.right), (left + right + m.width) / 2 + pad) : max(CGFloat(r.right), CGFloat(r.left) + m.width + pad * 2)
+                let box = CGRect(x: x0, y: top, width: x1 - x0, height: end - top)
                 context.cgContext.saveGState()
                 let shape = UIBezierPath(roundedRect: box, cornerRadius: pad)
                 color(colors.background).setFill(); shape.fill(); shape.addClip()

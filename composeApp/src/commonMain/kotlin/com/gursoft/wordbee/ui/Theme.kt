@@ -48,7 +48,7 @@ class BeeType(family: FontFamily) {
     private fun s(size: Double, line: Double, w: FontWeight, spacing: Double = 0.0, f: FontFamily) =
         TextStyle(fontFamily = f, fontSize = size.sp, lineHeight = line.sp, fontWeight = w, letterSpacing = spacing.sp)
 
-    val word = s(42.0, 48.0, FontWeight.Bold, -1.2, family)
+    val word = s(42.0, 56.0, FontWeight.Bold, -1.2, family)
     val title = s(30.0, 36.0, FontWeight.Bold, -0.6, family)
     val heading = s(20.0, 26.0, FontWeight.Bold, -0.2, family)
     val row = s(17.0, 23.0, FontWeight.SemiBold, 0.0, family)

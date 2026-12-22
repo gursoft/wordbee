@@ -69,22 +69,33 @@ class ScreenTranslator(private val context: Context) {
             if (text.isEmpty() || text == r.text) return@forEachIndexed
             val colors = ScreenLayout.colors(r, source.width, source.height, reader)
             val pad = r.fontSize * 0.2f
-            val width = (r.right - r.left - pad * 2).coerceAtLeast(r.fontSize)
+            val spare = ScreenLayout.spare(r, colors.background, source.width, source.height, reader)
+            val left = if (r.centered) r.left - spare else r.left
+            val right = r.right + spare
+            val width = (right - left - pad * 2).coerceAtLeast(r.fontSize)
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = colors.foreground; typeface = Typeface.DEFAULT }
             // Önce kendi kutusuna, sonra altındaki boşluğa sığdır; gerekirse yazıyı küçült
             var size = r.fontSize
-            var layout = layout(text, paint, size, width, r.centered)
+            var layout = layout(text, paint, size, width, r.centered, 0f)
             while (size > r.fontSize * 0.5f && size > 14f && (layout.height > r.bottom - r.top || widest(layout) > width)) {
                 if (layout.height <= r.maxBottom - r.top && size <= r.fontSize * 0.78f && widest(layout) <= width) break
                 size *= 0.94f
-                layout = layout(text, paint, size, width, r.centered)
+                layout = layout(text, paint, size, width, r.centered, 0f)
             }
+            // Boş yer kaldıysa satır aralığı özgün metne yaklaşır
+            val room = (r.bottom - r.top - layout.height) / layout.lineCount
+            val extra = minOf(room, r.linePitch - layout.height.toFloat() / layout.lineCount)
+            if (layout.lineCount > 1 && extra > 0f) layout = layout(text, paint, size, width, r.centered, extra)
             val bottom = maxOf(r.bottom, minOf(r.top + layout.height, maxOf(r.maxBottom, r.bottom)))
+            // Zemin yalnız özgün yazıyı ve çevirinin kapladığı yeri örter
+            val used = widest(layout)
+            val x0 = if (r.centered) minOf(r.left, (left + right - used) / 2 - pad) else r.left
+            val x1 = if (r.centered) maxOf(r.right, (left + right + used) / 2 + pad) else maxOf(r.right, r.left + used + pad * 2)
             fill.color = colors.background
-            canvas.drawRoundRect(RectF(r.left, r.top, r.right, bottom), pad, pad, fill)
+            canvas.drawRoundRect(RectF(x0, r.top, x1, bottom), pad, pad, fill)
             canvas.save()
-            canvas.clipRect(r.left, r.top, r.right, bottom)
-            canvas.translate(r.left + pad, r.top + ((bottom - r.top - layout.height) / 2f).coerceAtLeast(0f))
+            canvas.clipRect(x0, r.top, x1, bottom)
+            canvas.translate(left + pad, r.top + ((bottom - r.top - layout.height) / 2f).coerceAtLeast(0f))
             layout.draw(canvas)
             canvas.restore()
         }
@@ -93,10 +104,10 @@ class ScreenTranslator(private val context: Context) {
 
     private fun widest(l: StaticLayout): Float = (0 until l.lineCount).maxOf { l.getLineWidth(it) }
 
-    private fun layout(text: String, paint: TextPaint, size: Float, width: Float, centered: Boolean): StaticLayout {
+    private fun layout(text: String, paint: TextPaint, size: Float, width: Float, centered: Boolean, extra: Float): StaticLayout {
         paint.textSize = size
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
             .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
-            .setIncludePad(false).setLineSpacing(0f, 1.02f).build()
+            .setIncludePad(false).setLineSpacing(extra, 1.02f).build()
     }
 }

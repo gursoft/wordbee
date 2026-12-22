@@ -22,6 +22,8 @@ class TextRegion(
     val maxBottom: Float,
     /** Başlangıç yazı boyutu (piksel); sığmazsa çizen taraf küçültür. */
     val fontSize: Float,
+    /** Özgün metnin satır aralığı; tek satırda 0 */
+    val linePitch: Float,
     val lineCount: Int,
     val centered: Boolean,
 )
@@ -56,7 +58,7 @@ object ScreenLayout {
             TextRegion(
                 text = joinText(g), left = r.left, top = r.top, right = r.right, bottom = r.bottom,
                 maxBottom = max(r.bottom, min(limit - 2f, r.bottom + h * 2.5f)),
-                fontSize = fontSize(g), lineCount = g.size, centered = isCentered(g, imageWidth),
+                fontSize = fontSize(g), linePitch = if (g.size > 1) (g.last().bottom - g.first().bottom) / (g.size - 1) else 0f, lineCount = g.size, centered = isCentered(g, imageWidth),
             )
         }
     }
@@ -138,6 +140,8 @@ object ScreenLayout {
             o !== prev && min(o.bottom, prev.bottom) - max(o.top, prev.top) > h * 0.6f && abs(o.left - prev.right) < h * 1.2f
         }
         if (crowded && group.size == 1 && prev.width < h * 6) return false
+        // Küçük harfle başlayan satır, bitmemiş cümlenin devamıdır
+        if (start.isLowerCase() && !isCjk(start)) return true
         // Alt satırın ilk sözcüğü önceki satıra sığardıysa bu bir satır kaydırması değil, ayrı bir yazıdır
         val column = max(group.maxOf { it.width }, next.width)
         val first = firstChunk(next.text)
@@ -243,6 +247,28 @@ object ScreenLayout {
             pick.sumOf { it.second and 255 } / pick.size,
         )
         return RegionColors(bg, if (contrast(fg, bg) >= 3.0) fg else if (luminance(bg) > 0.35) rgb(28, 33, 39) else rgb(255, 255, 255))
+    }
+
+    /**
+     * Tek satırlık yazının (düğme, bağlantı) çevresindeki düz zemin. Çeviri özgününden uzunsa
+     * yazıyı küçültmek yerine bu boşluk kullanılır. Ortalı yazıda iki yana eşit, değilse yalnız sağa.
+     */
+    fun spare(region: TextRegion, background: Int, imageWidth: Int, imageHeight: Int, reader: PixelReader): Float {
+        if (region.lineCount > 1) return 0f
+        val rows = listOf(0.2f, 0.5f, 0.8f).map { (region.top + (region.bottom - region.top) * it).toInt().coerceIn(0, imageHeight - 1) }
+        val limit = min(region.right - region.left, imageWidth * 0.4f).toInt()
+        fun flat(from: Int, step: Int): Int {
+            var n = 0
+            while (n < limit) {
+                val x = from + step * (n + 1)
+                if (x < 0 || x >= imageWidth || rows.any { distance(reader.argb(x, it), background) > 36 }) break
+                n++
+            }
+            return n
+        }
+        val right = flat(region.right.toInt().coerceAtMost(imageWidth - 1), 1)
+        val free = if (region.centered) min(right, flat(region.left.toInt().coerceAtLeast(0), -1)) else right
+        return max(0f, free - region.fontSize * 0.6f)
     }
 
     private fun rgb(r: Int, g: Int, b: Int) = (255 shl 24) or (r shl 16) or (g shl 8) or b

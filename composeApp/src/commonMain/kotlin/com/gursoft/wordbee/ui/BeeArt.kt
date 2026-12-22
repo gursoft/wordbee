@@ -171,7 +171,7 @@ fun FlightPath(
             measure.getSegment(0f, measure.length * fly.value, shown, true)
             drawPath(shown, c.text, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 9.dp.toPx()))))
         }
-        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(26.dp)) {
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(18.dp)) {
             LanguageWord(t("Ekrandaki dil", "Language on screen"), source, onSource) { sourceEnd = it }
             LanguageWord(t("Çevrilecek dil", "Translate to"), target, onTarget) { targetEnd = it }
         }
@@ -206,8 +206,8 @@ private fun LanguageWord(label: String, name: String, onClick: () -> Unit, onEnd
     val type = Bee.type
     val style = when {
         name.length <= 10 -> type.word
-        name.length <= 14 -> type.word.copy(fontSize = 34.sp, lineHeight = 48.sp)
-        else -> type.word.copy(fontSize = 23.sp, lineHeight = 48.sp, letterSpacing = (-0.4).sp)
+        name.length <= 14 -> type.word.copy(fontSize = 34.sp, lineHeight = 56.sp)
+        else -> type.word.copy(fontSize = 23.sp, lineHeight = 56.sp, letterSpacing = (-0.4).sp)
     }
     var row by remember { mutableStateOf(Offset.Zero) }
     Column(
@@ -220,7 +220,7 @@ private fun LanguageWord(label: String, name: String, onClick: () -> Unit, onEnd
             Modifier.onGloballyPositioned {
                 val p = it.positionInParent()
                 onEnd(Offset(row.x + p.x + it.size.width, row.y + p.y + it.size.height * 0.54f))
-            }.height(50.dp),
+            }.height(58.dp),
             Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
         ) {
             Txt(name, style, modifier = Modifier.widthIn(max = 290.dp), maxLines = 1)

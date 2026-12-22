@@ -37,6 +37,18 @@ class ScreenLayoutTest {
         assertTrue(r[0].maxBottom <= r[1].top)
     }
 
+    /** Telefonda görülen hata: "is a memoir" önceki satıra sığar gibi göründüğü için cümle bölünüyordu. */
+    @Test fun lowercaseLineContinuesTheSentence() = assertEquals(
+        1, texts(line("\"Narrative of the Life of Frederick", 100, 1000, 1070, 1052), line("Douglass, an American Slave\" by F.D.", 130, 1081, 1010, 1133), line("is a memoir written in 1845", 190, 1162, 980, 1214)).size,
+    )
+
+    @Test fun buttonTextMayUseTheButton() {
+        val r = ScreenLayout.regions(listOf(line("Read online now", 400, 200, 770, 240)), 1170, 400, 0f).single()
+        val reader = object : PixelReader { override fun argb(x: Int, y: Int) = if (x in 300..870) 0xFF527A90.toInt() else -1 }
+        val spare = ScreenLayout.spare(r, 0xFF527A90.toInt(), 1170, 400, reader)
+        assertTrue(spare > 40f && r.left - spare > 300f && r.right + spare < 870f, "$spare")
+    }
+
     @Test fun titleAndSubtitleAreSeparate() = assertEquals(
         listOf("Photos", "Add Photos Only", "Cellular Data"),
         texts(line("Photos", 230, 480, 390, 522), line("Add Photos Only", 230, 552, 600, 594), line("Cellular Data", 230, 706, 530, 748)),

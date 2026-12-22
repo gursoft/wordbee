@@ -239,7 +239,7 @@ class BubbleOverlay(private val service: Service, private val onTap: () -> Unit,
                 isClickable = true
             }
             panel.addView(TextView(service).apply {
-                text = t("${Languages.name(info.source)} dilinden ${Languages.name(info.target)} diline", "${Languages.name(info.source)} to ${Languages.name(info.target)}")
+                text = "${Languages.name(info.source)} › ${Languages.name(info.target)}"
                 setTextColor(0xFF56616B.toInt()); textSize = 14f; setPadding(dp(8), dp(2), dp(8), dp(10))
             })
             val clip = FrameLayout(service).apply { background = round(Color.WHITE, 16); clipToOutline = true }

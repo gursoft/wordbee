@@ -52,7 +52,7 @@ fun ResultScreen(app: AppState, result: TranslationResult) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.X, t("Kapat", "Close"), onClick = app::back)
             Txt(
-                t("${Languages.name(result.source)} dilinden ${Languages.name(result.target)} diline", "${Languages.name(result.source)} to ${Languages.name(result.target)}"),
+                "${Languages.name(result.source)} › ${Languages.name(result.target)}",
                 Bee.type.small, c.muted, Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 2,
             )
             IconAction(Icons.Copy, t("Çeviriyi kopyala", "Copy translation")) {
