@@ -44,7 +44,7 @@ Alan boşken uygulama kullanıcıya elle kurma adımlarını gösterir, yani uyg
 
 ## Yayından önce
 
-- `AppConfig.kt`: `SHORTCUT_URL`, `APP_STORE_URL`
+- `AppConfig.kt`: `SHORTCUT_URL`
 - Gizlilik politikasını web sitenizde yayımlayın (metni: `data/LegalTexts.kt`), mağazalar adres ister.
 - Google Play: ön plan hizmeti türü `mediaProjection` için kısa bir tanıtım videosu istenir.
 

@@ -12,6 +12,6 @@ object AppConfig {
     const val SHORTCUT_URL = ""
 
     /** App Store / Google Play bağlantıları; boşken paylaşımda web sitesi gönderilir. */
-    const val APP_STORE_URL = ""
+    const val APP_STORE_URL = "https://apps.apple.com/app/id6850681924"
     const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.gursoft.wordbee"
 }
