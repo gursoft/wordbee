@@ -1,14 +1,16 @@
 name: iOS - IPA derle, istenirse App Store Connect'e yükle
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
     inputs:
       upload:
         description: App Store Connect'e yükle (1)
         required: false
         default: ''
+      runner:
+        description: Makine (macos-26 ya da yoğunlukta macos-15-intel)
+        required: false
+        default: macos-15-intel
 
 concurrency:
   group: ios-release
@@ -17,8 +19,8 @@ concurrency:
 jobs:
   ios:
     name: Derle, imzala, yükle
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 120
     env:
       BUNDLE_ID: com.gursoft.wordbee
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
