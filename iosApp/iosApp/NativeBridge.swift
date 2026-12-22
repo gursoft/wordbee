@@ -93,7 +93,7 @@ final class NativeBridge: NSObject, IosNative {
 
     // MARK: Paylaşım ve bağlantılar
 
-    func copyText(text: String) { UIPasteboard.general.string = text }
+    func setClipboard(text: String) { UIPasteboard.general.string = text }
 
     func shareText(text: String) {
         DispatchQueue.main.async {

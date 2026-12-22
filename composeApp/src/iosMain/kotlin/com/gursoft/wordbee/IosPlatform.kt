@@ -48,7 +48,7 @@ interface IosNative {
     fun readFile(path: String): NSData?
     fun saveToPhotos(path: String, done: BoolCallback)
 
-    fun copyText(text: String)
+    fun setClipboard(text: String)
     fun shareText(text: String)
     fun openUrl(url: String)
     fun openSettings()
@@ -105,7 +105,7 @@ class IosPlatform(private val native: IosNative) : Platform {
     }
 
     override suspend fun saveToPhotos(path: String): Boolean = bool { native.saveToPhotos(path, it) }
-    override fun copyText(text: String) = native.copyText(text)
+    override fun copyText(text: String) = native.setClipboard(text)
     override fun shareText(text: String) = native.shareText(text)
     override fun openUrl(url: String) = native.openUrl(url)
     override fun openAppSettings() = native.openSettings()
