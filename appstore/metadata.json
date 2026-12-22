@@ -29,5 +29,5 @@
       "description": "WordBee, ekrandaki yazıyı çevirir ve tam okuduğun yere koyar.\n\nNASIL ÇALIŞIR\n• Herhangi bir uygulamada WordBee kestirmesini çalıştır: AssistiveTouch'a çift dokun ya da telefonun arkasına vur\n• WordBee ekran resmini okur ve çeviriyi yüzen pencerede gösterir\n• Çeviri ile özgün metin arasında geç, metni kopyala, görüntüyü kaydet ya da tam ekran aç\n\nOKUMAK İÇİN YAPILDI\n• Satırlar çevrilmeden önce paragraf olarak birleştirilir, cümleler ortadan bölünmez\n• Çeviri, özgün yazının rengini ve yerini korur\n• Fotoğrafları ve kayıtlı ekran resimlerini de çevir\n\nTELEFONUNDA\n• Metin tanıma ve çeviri iPhone'unda yapılır\n• Diller indirildikten sonra internetsiz çalışır\n• Ekran resimlerin sunucuya gönderilmez, hesap gerekmez\n\nDİLLER\n• İki motor: daha doğal cümleler için Apple dilleri, 55'ten fazla dil için Google\n• Türkçe ve İngilizce arayüz, açık ve koyu tema\n\niOS 26 gerekir. Kurulum bir dakika sürer, uygulama her adımı gösterir. Çeviriler otomatiktir, hata içerebilir."
     }
   },
-  "price_usd": "9.99"
+  "price_usd": 9.99
 }

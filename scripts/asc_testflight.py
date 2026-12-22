@@ -64,5 +64,18 @@ st, res = api("POST", "/v1/betaTesters", {"data": {"type": "betaTesters",
     "attributes": {"email": a["username"], "firstName": a["firstName"], "lastName": a["lastName"]},
     "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}}})
 must("Hesap sahibi test grubuna eklendi", st, res, ok=(200, 201, 204, 409))
+# Kayıtlar herkese açık olabilir: e-posta yazdırılmaz
 st, res = api("GET", f"/v1/betaGroups/{group['id']}/betaTesters")
-print("Gruptaki test kullanıcısı sayısı:", len(res.get("data", [])))
+testers = res.get("data", [])
+print("Grup:", group["attributes"].get("name"), "| tüm derlemeler:", group["attributes"].get("hasAccessToAllBuilds"), "| kişi:", len(testers))
+for t in testers:
+    state = t["attributes"].get("state")
+    print("Test kullanıcısı durumu:", state)
+    if state not in ("ACCEPTED", "INSTALLED"):
+        must("Davet gönderildi", *api("POST", "/v1/betaTesterInvitations", {"data": {"type": "betaTesterInvitations", "relationships": {
+            "app": {"data": {"type": "apps", "id": APP_ID}}, "betaTester": {"data": {"type": "betaTesters", "id": t["id"]}}}}}))
+st, res = api("GET", f"/v1/builds?filter[app]={APP_ID}&sort=-uploadedDate&limit=1&include=buildBetaDetail")
+for x in res.get("included", []):
+    print("Derleme durumu:", x["attributes"].get("internalBuildState"))
+st, res = api("GET", f"/v1/betaGroups/{group['id']}/builds?limit=5")
+print("Gruptaki derlemeler:", [b["attributes"]["version"] for b in res.get("data", [])], st)
