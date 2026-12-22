@@ -3,6 +3,7 @@ package com.gursoft.wordbee
 import com.gursoft.wordbee.core.OcrLine
 import com.gursoft.wordbee.core.PixelReader
 import com.gursoft.wordbee.core.ScreenLayout
+import com.gursoft.wordbee.core.TextMeasurer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,7 +11,10 @@ import kotlin.test.assertTrue
 
 class ScreenLayoutTest {
     private fun line(text: String, left: Int, top: Int, right: Int, bottom: Int) = OcrLine(text, left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
-    private fun texts(vararg l: OcrLine, w: Int = 1170, h: Int = 2532, inset: Float = 110f) = ScreenLayout.regions(l.toList(), w, h, inset).map { it.text }
+    /** Her harf yazı boyunun yarısı kadar geniş sayılır. */
+    private val measurer = object : TextMeasurer { override fun width(text: String, size: Float) = text.length * size * 0.5f }
+
+    private fun texts(vararg l: OcrLine, w: Int = 1170, h: Int = 2532, inset: Float = 110f) = ScreenLayout.regions(l.toList(), w, h, inset, measurer).map { it.text }
 
     /** Örnek ekran görüntüsündeki ortalanmış paragraf: tek cümle bütünü olarak çevrilmeli. */
     @Test fun centeredParagraphStaysWhole() {
@@ -27,7 +31,7 @@ class ScreenLayoutTest {
                 line("Read more", 452, 2022, 718, 2066),
                 line("Read online now", 377, 2220, 791, 2262),
             ),
-            1170, 2532, 110f,
+            1170, 2532, 110f, measurer,
         )
         assertEquals(3, r.size, r.joinToString("\n") { it.text })
         assertTrue(r[0].text.startsWith("determination to gain freedom. From his early separation"))
@@ -43,11 +47,24 @@ class ScreenLayoutTest {
     )
 
     @Test fun buttonTextMayUseTheButton() {
-        val r = ScreenLayout.regions(listOf(line("Read online now", 400, 200, 770, 240)), 1170, 400, 0f).single()
+        val r = ScreenLayout.regions(listOf(line("Read online now", 400, 200, 770, 240)), 1170, 400, 0f, measurer).single()
         val reader = object : PixelReader { override fun argb(x: Int, y: Int) = if (x in 300..870) 0xFF527A90.toInt() else -1 }
         val spare = ScreenLayout.spare(r, 0xFF527A90.toInt(), 1170, 400, reader)
         assertTrue(spare > 40f && r.left - spare > 300f && r.right + spare < 870f, "$spare")
     }
+
+    /** Telefonda görülen hata: aynı boydaki tablo başlıkları farklı boyda çiziliyordu. */
+    @Test fun sameSizeTextsGetOneSize() {
+        val r = ScreenLayout.regions(
+            listOf(line("Author", 80, 300, 215, 334), line("Title", 80, 500, 190, 536), line("Reading Level", 80, 700, 380, 756), line("Language", 80, 900, 262, 938)),
+            1170, 2532, 110f, measurer,
+        )
+        assertEquals(1, r.map { it.fontSize }.distinct().size, r.joinToString { "${it.fontSize}" })
+    }
+
+    @Test fun colonDoesNotEndTheSentence() = assertEquals(
+        1, texts(line("E300: History: America:", 564, 1890, 1070, 1938), line("Revolution to the Civil", 564, 1962, 1030, 2010), line("War (1783-1861)", 564, 2034, 925, 2082)).size,
+    )
 
     @Test fun titleAndSubtitleAreSeparate() = assertEquals(
         listOf("Photos", "Add Photos Only", "Cellular Data"),
@@ -83,7 +100,7 @@ class ScreenLayoutTest {
     }
 
     @Test fun colorsFollowTheScreen() {
-        val r = ScreenLayout.regions(listOf(line("Read online now", 100, 200, 500, 240)), 600, 400, 0f).single()
+        val r = ScreenLayout.regions(listOf(line("Read online now", 100, 200, 500, 240)), 600, 400, 0f, measurer).single()
         val teal = 0xFF527A90.toInt()
         val c = ScreenLayout.colors(r, 600, 400, object : PixelReader {
             override fun argb(x: Int, y: Int) = if (y in 206..234 && x in 100..500 && x % 12 < 4) -1 else teal

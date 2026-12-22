@@ -34,7 +34,7 @@ enum ScreenTranslator {
         let w = Int32(cg.width), h = Int32(cg.height)
         // Saat, pil ve sinyal satırı çevrilmesin
         let inset: Float = isScreen ? Float(h) * (cg.height * 10 > cg.width * 19 ? 0.046 : 0.026) : 0
-        let regions = ScreenLayout.shared.regions(lines: lines, imageWidth: w, imageHeight: h, topInset: inset)
+        let regions = ScreenLayout.shared.regions(lines: lines, imageWidth: w, imageHeight: h, topInset: inset, measurer: Measurer())
         if regions.isEmpty { throw TranslateFailure(code: "empty") }
 
         var from = chosen
@@ -114,6 +114,12 @@ enum ScreenTranslator {
 
     // MARK: Çizim
 
+    private final class Measurer: TextMeasurer {
+        func width(text: String, size: Float) -> Float {
+            Float((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: CGFloat(size))]).width)
+        }
+    }
+
     private final class Pixels: PixelReader {
         private let data: [UInt8]; private let width: Int
         init(_ cg: CGImage) {
@@ -141,13 +147,15 @@ enum ScreenTranslator {
         let pixels = Pixels(cg)
         let size = CGSize(width: cg.width, height: cg.height)
         let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
-        return UIGraphicsImageRenderer(size: size, format: f).image { context in
+        return UIGraphicsImageRenderer(size: size, format: f).image { _ in
             UIImage(cgImage: cg).draw(in: CGRect(origin: .zero, size: size))
+            // Önce bütün zeminler, sonra bütün yazılar: bir kutu komşusunun harflerini örtmesin
+            var writing: [() -> Void] = []
             for (r, raw) in zip(regions, texts) {
                 let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
                 if text.isEmpty || text == r.text { continue }
                 let colors = ScreenLayout.shared.colors(region: r, imageWidth: Int32(cg.width), imageHeight: Int32(cg.height), reader: pixels)
-                let base = CGFloat(r.fontSize), pad = base * 0.2
+                let base = CGFloat(r.fontSize), pad = base * 0.1
                 let top = CGFloat(r.top), bottom = CGFloat(r.bottom), limit = max(bottom, CGFloat(r.maxBottom))
                 let spare = CGFloat(ScreenLayout.shared.spare(region: r, background: colors.background, imageWidth: Int32(cg.width), imageHeight: Int32(cg.height), reader: pixels))
                 let left = CGFloat(r.left) - (r.centered ? spare : 0), right = CGFloat(r.right) + spare
@@ -164,8 +172,10 @@ enum ScreenTranslator {
                     a.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).size
                 }
                 // Önce kendi kutusuna, sonra altındaki boşluğa sığdır; gerekirse yazıyı küçült
+                // Tanınan kutu dar olabilir; tek satır kutudan biraz taşarsa küçültülmez, ortalanır
+                let tall = max(bottom - top, base * 1.25)
                 var s = base, a = string(s), m = measure(a)
-                while s > base * 0.5 && s > 14 && (m.height > bottom - top || m.width > width + 1) {
+                while s > base * 0.5 && s > 14 && (m.height > tall || m.width > width + 1) {
                     if m.height <= limit - top && s <= base * 0.78 && m.width <= width + 1 { break }
                     s *= 0.94
                     a = string(s); m = measure(a)
@@ -180,12 +190,12 @@ enum ScreenTranslator {
                 let x0 = r.centered ? min(CGFloat(r.left), (left + right - m.width) / 2 - pad) : CGFloat(r.left)
                 let x1 = r.centered ? max(CGFloat(r.right), (left + right + m.width) / 2 + pad) : max(CGFloat(r.right), CGFloat(r.left) + m.width + pad * 2)
                 let box = CGRect(x: x0, y: top, width: x1 - x0, height: end - top)
-                context.cgContext.saveGState()
                 let shape = UIBezierPath(roundedRect: box, cornerRadius: pad)
-                color(colors.background).setFill(); shape.fill(); shape.addClip()
-                a.draw(with: CGRect(x: left + pad, y: top + max(0, (box.height - m.height) / 2), width: width, height: m.height + base), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
-                context.cgContext.restoreGState()
+                color(colors.background).setFill(); shape.fill()
+                let ready = a, size = m
+                writing.append { ready.draw(with: CGRect(x: left + pad, y: top + (box.height - size.height) / 2, width: width, height: size.height + base), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil) }
             }
+            writing.forEach { $0() }
         }
     }
 }

@@ -11,6 +11,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import com.gursoft.wordbee.core.PixelReader
 import com.gursoft.wordbee.core.ScreenLayout
+import com.gursoft.wordbee.core.TextMeasurer
 import com.gursoft.wordbee.core.TextRegion
 import com.gursoft.wordbee.data.AUTO
 import com.gursoft.wordbee.platform.TranslationResult
@@ -30,7 +31,7 @@ class ScreenTranslator(private val context: Context) {
             val chosen = prefs.getString(Keys.SOURCE, "en") ?: "en"
             val to = prefs.getString(Keys.TARGET, "tr") ?: "tr"
             val lines = Ocr.read(source, chosen.takeIf { it != AUTO })
-            val regions = ScreenLayout.regions(lines, source.width, source.height, topInset.toFloat())
+            val regions = ScreenLayout.regions(lines, source.width, source.height, topInset.toFloat(), measurer)
             if (regions.isEmpty()) return@withContext ScreenOutcome(null, null, "empty")
 
             val from = if (chosen != AUTO) chosen
@@ -59,25 +60,34 @@ class ScreenTranslator(private val context: Context) {
         }
     }
 
+    private val measurer = object : TextMeasurer {
+        private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
+        override fun width(text: String, size: Float): Float { paint.textSize = size; return paint.measureText(text) }
+    }
+
     private fun draw(source: Bitmap, regions: List<TextRegion>, texts: List<String>): Bitmap {
         val out = source.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(out)
         val reader = object : PixelReader { override fun argb(x: Int, y: Int) = source.getPixel(x, y) }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Önce bütün zeminler, sonra bütün yazılar: bir kutu komşusunun harflerini örtmesin
+        val writing = ArrayList<() -> Unit>()
         regions.forEachIndexed { i, r ->
             val text = texts[i].trim()
             if (text.isEmpty() || text == r.text) return@forEachIndexed
             val colors = ScreenLayout.colors(r, source.width, source.height, reader)
-            val pad = r.fontSize * 0.2f
+            val pad = r.fontSize * 0.1f
             val spare = ScreenLayout.spare(r, colors.background, source.width, source.height, reader)
             val left = if (r.centered) r.left - spare else r.left
             val right = r.right + spare
             val width = (right - left - pad * 2).coerceAtLeast(r.fontSize)
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = colors.foreground; typeface = Typeface.DEFAULT }
             // Önce kendi kutusuna, sonra altındaki boşluğa sığdır; gerekirse yazıyı küçült
+            // Tanınan kutu dar olabilir; tek satır kutudan biraz taşarsa küçültülmez, ortalanır
+            val tall = maxOf(r.bottom - r.top, r.fontSize * 1.25f)
             var size = r.fontSize
             var layout = layout(text, paint, size, width, r.centered, 0f)
-            while (size > r.fontSize * 0.5f && size > 14f && (layout.height > r.bottom - r.top || widest(layout) > width)) {
+            while (size > r.fontSize * 0.5f && size > 14f && (layout.height > tall || widest(layout) > width)) {
                 if (layout.height <= r.maxBottom - r.top && size <= r.fontSize * 0.78f && widest(layout) <= width) break
                 size *= 0.94f
                 layout = layout(text, paint, size, width, r.centered, 0f)
@@ -93,12 +103,15 @@ class ScreenTranslator(private val context: Context) {
             val x1 = if (r.centered) maxOf(r.right, (left + right + used) / 2 + pad) else maxOf(r.right, r.left + used + pad * 2)
             fill.color = colors.background
             canvas.drawRoundRect(RectF(x0, r.top, x1, bottom), pad, pad, fill)
-            canvas.save()
-            canvas.clipRect(x0, r.top, x1, bottom)
-            canvas.translate(left + pad, r.top + ((bottom - r.top - layout.height) / 2f).coerceAtLeast(0f))
-            layout.draw(canvas)
-            canvas.restore()
+            val ready = layout
+            writing += {
+                canvas.save()
+                canvas.translate(left + pad, r.top + (bottom - r.top - ready.height) / 2f)
+                ready.draw(canvas)
+                canvas.restore()
+            }
         }
+        writing.forEach { it() }
         return out
     }
 

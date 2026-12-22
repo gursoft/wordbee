@@ -35,6 +35,11 @@ interface PixelReader {
     fun argb(x: Int, y: Int): Int
 }
 
+/** Sistem yazı tipiyle [size] piksel boyunda metnin genişliği. */
+interface TextMeasurer {
+    fun width(text: String, size: Float): Float
+}
+
 /**
  * Ekrandaki satırları cümle bütünlüğünü koruyan paragraflara toplar.
  * Satır satır çeviride cümleler ortadan bölünür; asıl çeviri hataları buradan çıkar.
@@ -44,10 +49,11 @@ object ScreenLayout {
     /**
      * @param topInset durum çubuğunun yüksekliği; tamamen bunun içinde kalan yazılar çevrilmez
      */
-    fun regions(lines: List<OcrLine>, imageWidth: Int, imageHeight: Int, topInset: Float): List<TextRegion> {
+    fun regions(lines: List<OcrLine>, imageWidth: Int, imageHeight: Int, topInset: Float, measurer: TextMeasurer): List<TextRegion> {
         val usable = lines.filter { it.width > 1f && it.height > 1f && it.bottom > topInset && it.text.isNotBlank() }
         val groups = group(joinRows(usable)).filter { g -> g.any { isTranslatable(it.text) } }
         val rects = groups.map { padded(it, imageWidth, imageHeight, topInset) }
+        val sizes = evenOut(groups.map { fontSize(it, measurer) })
         return groups.mapIndexed { i, g ->
             val r = rects[i]
             var limit = imageHeight.toFloat()
@@ -58,7 +64,7 @@ object ScreenLayout {
             TextRegion(
                 text = joinText(g), left = r.left, top = r.top, right = r.right, bottom = r.bottom,
                 maxBottom = max(r.bottom, min(limit - 2f, r.bottom + h * 2.5f)),
-                fontSize = fontSize(g), linePitch = if (g.size > 1) (g.last().bottom - g.first().bottom) / (g.size - 1) else 0f, lineCount = g.size, centered = isCentered(g, imageWidth),
+                fontSize = sizes[i], linePitch = if (g.size > 1) (g.last().bottom - g.first().bottom) / (g.size - 1) else 0f, lineCount = g.size, centered = isCentered(g, imageWidth),
             )
         }
     }
@@ -132,7 +138,7 @@ object ScreenLayout {
         val start = next.text.trim().first()
         val newSentence = start.isUpperCase() || start.isDigit()
         // Satır sonunda biten cümle: ayırmak çeviriyi bozmaz, "Devamını oku" gibi bağlantıları korur
-        if (newSentence && prev.text.trim().last() in ".!?…:") return false
+        if (newSentence && prev.text.trim().last() in ".!?…") return false
         // Büyük harfle başlayan kısa satırlar menü ya da düğmedir
         if (newSentence && words(prev.text) <= 2 && words(next.text) <= 2) return false
         // Aynı hizada yan yana sütunlar (tablo, düğme sırası): önceki satırın yanında başka yazı varsa birleştirme
@@ -184,19 +190,40 @@ object ScreenLayout {
 
     private fun medianHeight(g: List<OcrLine>) = g.map { it.height }.sorted()[g.size / 2]
 
-    private fun fontSize(g: List<OcrLine>): Float {
+    /**
+     * Tanınan kutunun yüksekliği kısa sözcüklerde çok oynar, genişliği ise güvenilirdir.
+     * Bu yüzden yazı boyu, özgün satırın genişliğinden hesaplanır; yükseklik yalnız sınır koyar.
+     */
+    private fun fontSize(g: List<OcrLine>, measurer: TextMeasurer): Float {
         val h = medianHeight(g)
-        if (g.size < 2) return h * 0.86f
-        val pitch = (g.last().bottom - g.first().bottom) / (g.size - 1)
-        return min(h * 0.9f, pitch * 0.8f)
+        val byWidth = g.filter { it.text.trim().length >= 3 }.mapNotNull { l ->
+            measurer.width(l.text.trim(), 100f).takeIf { it > 0f }?.let { l.width / it * 100f }
+        }.sorted()
+        if (byWidth.isEmpty()) return h * 0.86f
+        return byWidth[byWidth.size / 2].coerceIn(h * 0.6f, h * 1.3f)
+    }
+
+    /** Birbirine yakın boydaki yazılar ekranda aynı boydur; ortak değere çekilir. */
+    private fun evenOut(sizes: List<Float>): List<Float> {
+        val out = sizes.toFloatArray()
+        val order = sizes.indices.sortedBy { sizes[it] }
+        var i = 0
+        while (i < order.size) {
+            var j = i
+            while (j + 1 < order.size && sizes[order[j + 1]] <= sizes[order[i]] * 1.18f) j++
+            val common = sizes[order[(i + j) / 2]]
+            for (k in i..j) out[order[k]] = common
+            i = j + 1
+        }
+        return out.toList()
     }
 
     /** Harflerin alt ve üst uzantıları kutudan taşmasın diye pay bırakılır. */
     private fun padded(g: List<OcrLine>, w: Int, h: Int, topInset: Float): OcrLine {
         val m = medianHeight(g)
         return OcrLine(
-            "", max(0f, g.minOf { it.left } - m * 0.22f), max(topInset, g.minOf { it.top } - m * 0.12f),
-            min(w.toFloat(), g.maxOf { it.right } + m * 0.22f), min(h.toFloat(), g.maxOf { it.bottom } + m * 0.18f),
+            "", max(0f, g.minOf { it.left } - m * 0.1f), max(topInset, g.minOf { it.top } - m * 0.12f),
+            min(w.toFloat(), g.maxOf { it.right } + m * 0.1f), min(h.toFloat(), g.maxOf { it.bottom } + m * 0.18f),
         )
     }
 
