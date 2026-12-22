@@ -15,6 +15,10 @@ on:
         description: Yalnız derleme / TestFlight durumu
         required: false
         default: ''
+      submit:
+        description: check = denetle, yes = incelemeye gönder
+        required: false
+        default: ''
       only_price:
         description: Yalnız fiyat
         required: false
@@ -39,6 +43,7 @@ jobs:
       - name: Mağaza bilgileri, görseller, derleme
         env:
           ONLY_AGE: ${{ inputs.only_age }}
+          SUBMIT: ${{ inputs.submit }}
         run: |
           pip install --quiet pyjwt cryptography
-          if [ -n "${{ inputs.only_testflight }}" ]; then python3 scripts/asc_testflight.py; elif [ -n "${{ inputs.only_builds }}" ]; then python3 scripts/asc_builds.py; elif [ -n "${{ inputs.only_price }}" ]; then python3 scripts/asc_price.py; else python3 scripts/asc_metadata.py; fi
+          if [ -n "$SUBMIT" ]; then python3 scripts/asc_submit.py; elif [ -n "${{ inputs.only_testflight }}" ]; then python3 scripts/asc_testflight.py; elif [ -n "${{ inputs.only_builds }}" ]; then python3 scripts/asc_builds.py; elif [ -n "${{ inputs.only_price }}" ]; then python3 scripts/asc_price.py; else python3 scripts/asc_metadata.py; fi
