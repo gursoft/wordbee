@@ -1,0 +1,116 @@
+name: iOS - IPA derle, istenirse App Store Connect'e yükle
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: App Store Connect'e yükle (1)
+        required: false
+        default: ''
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Derle, imzala, yükle
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      BUNDLE_ID: com.gursoft.wordbee
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Xcode sürümü
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          [ -n "$X" ] || X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: App Store Connect API anahtarı
+        env:
+          P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+        run: |
+          mkdir -p ~/private_keys
+          KEY=~/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          if printf '%s' "$P8" | grep -q "BEGIN PRIVATE KEY"; then
+            printf '%s\n' "$P8" > "$KEY"
+          else
+            printf '%s' "$P8" | base64 --decode > "$KEY"
+          fi
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
+          head -1 "$KEY"
+
+      - name: Bundle ID kaydı ve uygulama kontrolü
+        id: asc
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+          python3 scripts/asc_setup.py
+
+      - name: Xcode projesini üret
+        run: |
+          brew install xcodegen
+          cd iosApp && xcodegen
+          pod --version || sudo gem install cocoapods
+          pod install --repo-update
+
+      # Arşiv imzasız derlenir; imza yalnızca dışa aktarırken Apple'ın bulut dağıtım sertifikasıyla atılır.
+      # (İmzalı arşiv her çalışmada hesaba yeni bir "Apple Development: Created via API" sertifikası ekliyordu.)
+      - name: Arşivle (imzasız)
+        run: |
+          mkdir -p build
+          chmod +x gradlew
+          xcodebuild -workspace iosApp/iosApp.xcworkspace -scheme iosApp -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/WordBee.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            archive | tee build/xcodebuild.log | grep -E "error:|warning: .*Kotlin|BUILD|ARCHIVE" || true
+          test -d build/WordBee.xcarchive || { tail -200 build/xcodebuild.log; exit 1; }
+
+      - name: IPA üret (bulut imzası)
+        run: |
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>destination</key><string>export</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/WordBee.xcarchive -exportPath build/ipa \
+            -exportOptionsPlist build/ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -la build/ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordBee-ios-ipa
+          path: build/ipa/*.ipa
+
+      - name: App Store Connect'e yükle
+        if: inputs.upload == '1' && steps.asc.outputs.app_exists == 'true'
+        run: |
+          xcrun altool --upload-app -f build/ipa/*.ipa -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format normal
+
+      - name: Derleme günlüğü (hata olursa)
+        if: failure()
+        run: test -f build/xcodebuild.log && grep -n -B2 -A8 "error:" build/xcodebuild.log | head -300 || true

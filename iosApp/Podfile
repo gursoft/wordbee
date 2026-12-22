@@ -1,0 +1,16 @@
+# Google ML Kit (cihaz üzerinde çeviri). Önce xcodegen, sonra: pod install
+platform :ios, '26.0'
+project 'iosApp.xcodeproj'
+
+target 'iosApp' do
+  use_frameworks! :linkage => :static
+  pod 'GoogleMLKit/Translate'
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |t|
+    t.build_configurations.each do |c|
+      c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '26.0'
+    end
+  end
+end

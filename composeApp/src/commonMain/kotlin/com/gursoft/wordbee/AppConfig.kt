@@ -1,0 +1,17 @@
+package com.gursoft.wordbee
+
+/** Yayından önce doldurulacak adresler. */
+object AppConfig {
+    const val SUPPORT_EMAIL = "info@gursoft.com"
+    const val WEBSITE = "https://www.gursoft.com"
+
+    /**
+     * iOS: kendi iPhone'unuzda hazırladığınız "Translate Screen" kestirmesinin iCloud bağlantısı
+     * (https://www.icloud.com/shortcuts/...). Boşken uygulama, kestirmeyi elle kurma adımlarını gösterir.
+     */
+    const val SHORTCUT_URL = ""
+
+    /** App Store / Google Play bağlantıları; boşken paylaşımda web sitesi gönderilir. */
+    const val APP_STORE_URL = ""
+    const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.gursoft.wordbee"
+}

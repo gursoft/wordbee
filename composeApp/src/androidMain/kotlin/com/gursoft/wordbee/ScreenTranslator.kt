@@ -1,0 +1,102 @@
+package com.gursoft.wordbee
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import com.gursoft.wordbee.core.PixelReader
+import com.gursoft.wordbee.core.ScreenLayout
+import com.gursoft.wordbee.core.TextRegion
+import com.gursoft.wordbee.data.AUTO
+import com.gursoft.wordbee.platform.TranslationResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** result boşsa error dolu: "empty", "same", "model", "failed" (AppState.errorText ile gösterilir). */
+class ScreenOutcome(val result: TranslationResult?, val image: Bitmap?, val error: String?)
+
+/** Görüntüyü okur, paragrafları çevirir ve çeviriyi asıl yazının yerine çizer. */
+class ScreenTranslator(private val context: Context) {
+    private val prefs = context.getSharedPreferences(AndroidPlatform.PREFS, Context.MODE_PRIVATE)
+
+    suspend fun translate(source: Bitmap, topInset: Int): ScreenOutcome = withContext(Dispatchers.Default) {
+        try {
+            val chosen = prefs.getString(Keys.SOURCE, "en") ?: "en"
+            val to = prefs.getString(Keys.TARGET, "tr") ?: "tr"
+            val lines = Ocr.read(source, chosen.takeIf { it != AUTO })
+            val regions = ScreenLayout.regions(lines, source.width, source.height, topInset.toFloat())
+            if (regions.isEmpty()) return@withContext ScreenOutcome(null, null, "empty")
+
+            val from = if (chosen != AUTO) chosen
+            else GoogleTranslate.identify(regions.joinToString("\n") { it.text })?.replace("zh-Hant", "zh") ?: "en"
+            if (from == to) return@withContext ScreenOutcome(null, null, "same")
+            if (!GoogleTranslate.isInstalled(from) || !GoogleTranslate.isInstalled(to)) return@withContext ScreenOutcome(null, null, "model")
+
+            val texts = GoogleTranslate.translate(regions.map { it.text }, from, to)
+            val image = draw(source, regions, texts)
+            val dir = File(context.cacheDir, "results").apply { mkdirs() }
+            // Her çeviride yeni ad: arayüz eski görüntüyü bellekte tutmasın, eskiler silinsin
+            dir.listFiles()?.filter { it.name.startsWith("r_") }?.forEach { it.delete() }
+            val stamp = System.currentTimeMillis()
+            val before = File(dir, "r_${stamp}_o.jpg"); val after = File(dir, "r_${stamp}_t.jpg")
+            before.outputStream().use { source.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+            after.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+            ScreenOutcome(
+                TranslationResult(before.path, after.path, from, to, regions.joinToString("\n\n") { it.text }, texts.joinToString("\n\n"), "google"),
+                image, null,
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("WordBee", "translate", e)
+            ScreenOutcome(null, null, "failed")
+        }
+    }
+
+    private fun draw(source: Bitmap, regions: List<TextRegion>, texts: List<String>): Bitmap {
+        val out = source.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(out)
+        val reader = object : PixelReader { override fun argb(x: Int, y: Int) = source.getPixel(x, y) }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        regions.forEachIndexed { i, r ->
+            val text = texts[i].trim()
+            if (text.isEmpty() || text == r.text) return@forEachIndexed
+            val colors = ScreenLayout.colors(r, source.width, source.height, reader)
+            val pad = r.fontSize * 0.2f
+            val width = (r.right - r.left - pad * 2).coerceAtLeast(r.fontSize)
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = colors.foreground; typeface = Typeface.DEFAULT }
+            // Önce kendi kutusuna, sonra altındaki boşluğa sığdır; gerekirse yazıyı küçült
+            var size = r.fontSize
+            var layout = layout(text, paint, size, width, r.centered)
+            while (size > r.fontSize * 0.5f && size > 14f && (layout.height > r.bottom - r.top || widest(layout) > width)) {
+                if (layout.height <= r.maxBottom - r.top && size <= r.fontSize * 0.78f && widest(layout) <= width) break
+                size *= 0.94f
+                layout = layout(text, paint, size, width, r.centered)
+            }
+            val bottom = maxOf(r.bottom, minOf(r.top + layout.height, maxOf(r.maxBottom, r.bottom)))
+            fill.color = colors.background
+            canvas.drawRoundRect(RectF(r.left, r.top, r.right, bottom), pad, pad, fill)
+            canvas.save()
+            canvas.clipRect(r.left, r.top, r.right, bottom)
+            canvas.translate(r.left + pad, r.top + ((bottom - r.top - layout.height) / 2f).coerceAtLeast(0f))
+            layout.draw(canvas)
+            canvas.restore()
+        }
+        return out
+    }
+
+    private fun widest(l: StaticLayout): Float = (0 until l.lineCount).maxOf { l.getLineWidth(it) }
+
+    private fun layout(text: String, paint: TextPaint, size: Float, width: Float, centered: Boolean): StaticLayout {
+        paint.textSize = size
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
+            .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
+            .setIncludePad(false).setLineSpacing(0f, 1.02f).build()
+    }
+}
