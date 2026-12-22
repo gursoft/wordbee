@@ -101,7 +101,7 @@ class IosPlatform(private val native: IosNative) : Platform {
     }
 
     override fun decodeImage(path: String): ImageBitmap? = native.readFile(path)?.let { data ->
-        runCatching { Image.makeFromEncoded(data.bytes()).toComposeImageBitmap() }.getOrNull()
+        runCatching { Image.makeFromEncoded(data.toByteArray()).toComposeImageBitmap() }.getOrNull()
     }
 
     override suspend fun saveToPhotos(path: String): Boolean = bool { native.saveToPhotos(path, it) }
@@ -134,7 +134,7 @@ class IosPlatform(private val native: IosNative) : Platform {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun NSData.bytes(): ByteArray {
+private fun NSData.toByteArray(): ByteArray {
     val out = ByteArray(length.toInt())
     if (out.isNotEmpty()) out.usePinned { memcpy(it.addressOf(0), bytes, length) }
     return out
