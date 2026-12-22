@@ -75,7 +75,7 @@ if os.environ.get("SUBMIT") == "countries":
         "attributes": {"availableInNewTerritories": True},
         "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}},
             "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % i} for i in ids]}}},
-        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % i, "attributes": {"available": True},
+        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % i, "attributes": {"available": i != "CHN"},
             "relationships": {"territory": {"data": {"type": "territories", "id": i}}}} for i in ids]}))
 if os.environ.get("SUBMIT") != "yes": sys.exit(0)
 
