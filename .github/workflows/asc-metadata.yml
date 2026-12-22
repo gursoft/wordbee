@@ -1,0 +1,40 @@
+name: App Store - mağaza bilgilerini güncelle
+
+on:
+  workflow_dispatch:
+    inputs:
+      only_age:
+        description: Yalnız yaş derecelendirmesi
+        required: false
+        default: ''
+      only_builds:
+        description: Yalnız derleme / TestFlight durumu
+        required: false
+        default: ''
+      only_price:
+        description: Yalnız fiyat
+        required: false
+        default: ''
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_ID: com.gursoft.wordbee
+      ASC_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: API anahtarı
+        env:
+          P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+        run: |
+          KEY=$RUNNER_TEMP/AuthKey.p8
+          if printf '%s' "$P8" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$P8" > "$KEY"; else printf '%s' "$P8" | base64 --decode > "$KEY"; fi
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
+      - name: Mağaza bilgileri, görseller, derleme
+        env:
+          ONLY_AGE: ${{ inputs.only_age }}
+        run: |
+          pip install --quiet pyjwt cryptography
+          if [ -n "${{ inputs.only_builds }}" ]; then python3 scripts/asc_builds.py; elif [ -n "${{ inputs.only_price }}" ]; then python3 scripts/asc_price.py; else python3 scripts/asc_metadata.py; fi
