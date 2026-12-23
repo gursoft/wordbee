@@ -66,7 +66,7 @@ else:
 print("Version", VER)
 
 must("Sürüm bilgileri", *api("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER,
-     "attributes": {"copyright": META["copyright"], "releaseType": "MANUAL", "versionString": "1.0.0"}}}))
+     "attributes": {"copyright": META["copyright"], "releaseType": "AFTER_APPROVAL", "versionString": "1.0.0"}}}))
 
 # ---- App Info: kategori, ad, alt başlık, gizlilik ----
 st, res = api("GET", f"/v1/apps/{APP_ID}/appInfos")

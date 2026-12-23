@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sürümü denetler; SUBMIT=yes ise App Store incelemesine gönderir. Yayın elle yapılır (MANUAL)."""
+"""Sürümü denetler; SUBMIT=yes ise App Store incelemesine gönderir. SUBMIT=release yayını başlatır."""
 import hashlib, json, os, sys, time, urllib.error, urllib.request
 import jwt
 
@@ -77,6 +77,17 @@ if os.environ.get("SUBMIT") == "countries":
             "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % i} for i in ids]}}},
         "included": [{"type": "territoryAvailabilities", "id": "${%s}" % i, "attributes": {"available": i != "CHN"},
             "relationships": {"territory": {"data": {"type": "territories", "id": i}}}} for i in ids]}))
+if os.environ.get("SUBMIT") == "release":
+    # Onaylanmış sürümü yayımlar; henüz incelemedeyse onaydan sonra kendiliğinden yayımlanmasını sağlar
+    if V["attributes"]["appStoreState"] == "PENDING_DEVELOPER_RELEASE":
+        ok = must("Yayımlandı", *api("POST", "/v1/appStoreVersionReleaseRequests", {"data": {"type": "appStoreVersionReleaseRequests",
+            "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": VER}}}}}))
+    else:
+        ok = must("Onaydan sonra otomatik yayın", *api("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions",
+            "id": VER, "attributes": {"releaseType": "AFTER_APPROVAL"}}}))
+    st, res = api("GET", f"/v1/appStoreVersions/{VER}")
+    print("Şimdi:", res["data"]["attributes"]["appStoreState"], res["data"]["attributes"]["releaseType"])
+    sys.exit(0 if ok else 1)
 if os.environ.get("SUBMIT") != "yes": sys.exit(0)
 
 if any(s["attributes"]["state"] in ("WAITING_FOR_REVIEW", "IN_REVIEW") for s in subs):
