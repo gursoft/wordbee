@@ -12,7 +12,7 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
 
@@ -42,6 +42,8 @@ targets:
           - "$(inherited)"
           - "-framework"
           - "ComposeApp"
+    dependencies:
+      - target: WordBeeShare
     preBuildScripts:
       - name: Compile Kotlin Framework
         basedOnDependencyAnalysis: false
@@ -52,3 +54,19 @@ targets:
           fi
           cd "$SRCROOT/.."
           ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode
+
+  # Paylaş menüsündeki WordBee: bağlantıyı uygulamaya geçirir
+  WordBeeShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WordBeeShare
+    settings:
+      base:
+        PRODUCT_NAME: WordBeeShare
+        PRODUCT_BUNDLE_IDENTIFIER: com.gursoft.wordbee.share
+        INFOPLIST_FILE: WordBeeShare/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        APPLICATION_EXTENSION_API_ONLY: NO

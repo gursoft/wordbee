@@ -20,16 +20,21 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import com.gursoft.wordbee.data.Languages
 import com.gursoft.wordbee.platform.Attachment
 import com.gursoft.wordbee.platform.ModelState
 import com.gursoft.wordbee.platform.Os
+import com.gursoft.wordbee.platform.PageEvents
+import com.gursoft.wordbee.platform.PageView
 import com.gursoft.wordbee.platform.Platform
 import com.gursoft.wordbee.platform.TranslationOutcome
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +100,23 @@ class AndroidPlatform(private val context: Context) : Platform {
     }
 
     override fun stopBubble() = BubbleService.stop(context)
+
+    /* ---- metin çevirisi ve tarayıcı ---- */
+
+    override suspend fun identify(text: String): String? = GoogleTranslate.identify(text)
+
+    override suspend fun translateTexts(texts: List<String>, engine: String, from: String, to: String): List<String>? =
+        runCatching { GoogleTranslate.translate(texts, from, to) }.getOrNull()
+
+    override fun createPage(script: String, events: PageEvents): PageView = WebPage(activity ?: context, script, events)
+
+    @Composable
+    override fun PageHost(page: PageView, modifier: Modifier) {
+        val web = page as WebPage
+        key(web) { AndroidView({ c -> web.attach(c); web.view }, modifier) }
+    }
+
+    override suspend fun clearWebData() = WebPage.clearData(context)
 
     /* ---- görseller ---- */
 

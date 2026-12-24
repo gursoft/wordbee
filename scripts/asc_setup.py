@@ -29,18 +29,21 @@ def call(method, path, body=None):
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b"{}")
 
-st, res = call("GET", f"/v1/bundleIds?filter[identifier]={BUNDLE_ID}&limit=50")
-if st != 200:
-    print("Bundle ID sorgusu başarısız:", st, json.dumps(res)[:800]); sys.exit(1)
-exact = [b for b in res.get("data", []) if b["attributes"]["identifier"] == BUNDLE_ID]
-if exact:
-    print(f"Bundle ID zaten kayıtlı: {BUNDLE_ID} ({exact[0]['id']})")
-else:
+def register(identifier, name):
+    st, res = call("GET", f"/v1/bundleIds?filter[identifier]={identifier}&limit=50")
+    if st != 200:
+        print("Bundle ID sorgusu başarısız:", st, json.dumps(res)[:800]); sys.exit(1)
+    exact = [b for b in res.get("data", []) if b["attributes"]["identifier"] == identifier]
+    if exact:
+        print(f"Bundle ID zaten kayıtlı: {identifier} ({exact[0]['id']})"); return
     st, res = call("POST", "/v1/bundleIds", {"data": {"type": "bundleIds", "attributes": {
-        "identifier": BUNDLE_ID, "name": APP_NAME, "platform": "IOS"}}})
+        "identifier": identifier, "name": name, "platform": "IOS"}}})
     if st not in (200, 201):
         print("Bundle ID kaydı başarısız:", st, json.dumps(res)[:800]); sys.exit(1)
-    print(f"Bundle ID kaydedildi: {BUNDLE_ID} ({res['data']['id']})")
+    print(f"Bundle ID kaydedildi: {identifier} ({res['data']['id']})")
+
+register(BUNDLE_ID, APP_NAME)
+register(BUNDLE_ID + ".share", APP_NAME + " Share")
 
 st, res = call("GET", f"/v1/apps?filter[bundleId]={BUNDLE_ID}")
 apps = [a for a in res.get("data", []) if a["attributes"].get("bundleId") == BUNDLE_ID]

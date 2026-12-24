@@ -30,6 +30,8 @@ sealed interface Screen {
     data object Contact : Screen
     data object Legal : Screen
     data class LegalText(val id: String) : Screen
+    /** Sayfayı yerinde çeviren tarayıcı */
+    data object Web : Screen
     data class Result(val result: TranslationResult) : Screen
 }
 
@@ -68,6 +70,8 @@ class AppState(val platform: Platform) {
     var working by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null); private set
 
+    val browser = Browser(this)
+
     private var pairJob: Job? = null
     private var messageJob: Job? = null
 
@@ -87,7 +91,24 @@ class AppState(val platform: Platform) {
     /* ---- gezinme ---- */
 
     fun open(s: Screen) { stack.add(s) }
-    fun back() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+
+    /** Tarayıcıda önce bir önceki sayfaya dönülür. */
+    fun back() {
+        if (stack.lastOrNull() == Screen.Web && browser.back()) return
+        close()
+    }
+
+    fun close() {
+        if (stack.isEmpty()) return
+        if (stack.removeAt(stack.lastIndex) == Screen.Web) browser.close()
+    }
+
+    /** Paylaş › WordBee */
+    fun openShared(text: String) {
+        if (onboarding) finishOnboarding()
+        if (Screen.Web !in stack) { stack.clear(); open(Screen.Web) } else while (stack.last() != Screen.Web) stack.removeAt(stack.lastIndex)
+        browser.openShared(text)
+    }
 
     fun finishOnboarding() {
         platform.writeSetting(Keys.ONBOARDED, "1")
@@ -95,7 +116,7 @@ class AppState(val platform: Platform) {
     }
 
     fun restartOnboarding() {
-        stack.clear(); tab = Tab.Translate
+        browser.close(); stack.clear(); tab = Tab.Translate
         onboarding = true
     }
 
@@ -145,6 +166,7 @@ class AppState(val platform: Platform) {
         platform.writeSetting(Keys.SOURCE, source)
         platform.writeSetting(Keys.TARGET, target)
         refreshPair()
+        browser.languageChanged()
     }
 
     fun chooseEngine(value: String) {
@@ -152,6 +174,7 @@ class AppState(val platform: Platform) {
         platform.writeSetting(Keys.ENGINE, value)
         translatable = emptySet()
         refreshPair()
+        browser.languageChanged()
     }
 
     /** Dili algıla seçiliyken en azından İngilizce'den çeviri hazır olsun. */

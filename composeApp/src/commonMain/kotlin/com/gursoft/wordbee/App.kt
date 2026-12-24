@@ -60,6 +60,7 @@ import com.gursoft.wordbee.ui.Icons
 import com.gursoft.wordbee.ui.PageWidth
 import com.gursoft.wordbee.ui.Splash
 import com.gursoft.wordbee.ui.Txt
+import com.gursoft.wordbee.ui.screens.BrowserScreen
 import com.gursoft.wordbee.ui.screens.ContactScreen
 import com.gursoft.wordbee.ui.screens.DemoScreen
 import com.gursoft.wordbee.ui.screens.DownloadsScreen
@@ -114,7 +115,8 @@ private fun Root(app: AppState) {
         LaunchedEffect(app.onboarding) { if (app.onboarding) page = 0 }
 
         // iOS'taki alışkanlık: sol kenardan sürükleyince geri dön
-        if (top != null && app.platform.os == Os.Ios) Box(
+        // Tarayıcıda bu hareket sayfanın kendisine aittir (önceki sayfa)
+        if (top != null && top != Screen.Web && app.platform.os == Os.Ios) Box(
             Modifier.align(Alignment.CenterStart).fillMaxHeight().width(16.dp).pointerInput(top) {
                 var total = 0f
                 detectHorizontalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total > 60.dp.toPx()) app.back() }) { _, d -> total += d }
@@ -135,6 +137,7 @@ private fun Detail(app: AppState, s: Screen) = when (s) {
     Screen.Downloads -> DownloadsScreen(app)
     Screen.Legal -> LegalScreen(app)
     Screen.UiLanguage -> UiLanguageScreen(app)
+    Screen.Web -> BrowserScreen(app)
 }
 
 @Composable

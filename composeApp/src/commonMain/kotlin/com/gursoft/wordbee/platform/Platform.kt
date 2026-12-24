@@ -1,6 +1,7 @@
 package com.gursoft.wordbee.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -26,6 +27,27 @@ class TranslationOutcome(val result: TranslationResult?, val error: String? = nu
 
 @Serializable
 data class Attachment(val path: String, val name: String, val size: Long)
+
+/** Tarayıcıdan gelen haberler; hepsi ana iş parçacığında çağrılır. */
+interface PageEvents {
+    /** Yeni bir sayfa açılmaya başladı */
+    fun onStart()
+    fun onState(url: String, title: String, progress: Float, canBack: Boolean, canForward: Boolean)
+    /** core/PageScript.kt'nin gönderdiği JSON */
+    fun onMessage(json: String)
+    fun onError()
+}
+
+/** Telefonun kendi web görünümü (Android: WebView, iOS: WKWebView). Betik her sayfaya kendiliğinden eklenir. */
+interface PageView {
+    fun load(url: String)
+    fun loadHtml(html: String)
+    fun back()
+    fun forward()
+    fun reload()
+    fun run(script: String)
+    fun close()
+}
 
 /** Telefona özgü her iş bu arayüzden geçer: AndroidPlatform.kt ve IosPlatform.kt. */
 interface Platform {
@@ -55,6 +77,15 @@ interface Platform {
     fun requestNotify()
     fun startBubble()
     fun stopBubble()
+
+    /* Metin çevirisi ve tarayıcı */
+    suspend fun identify(text: String): String?
+    /** Diller telefonda değilse ya da çeviri olmazsa null */
+    suspend fun translateTexts(texts: List<String>, engine: String, from: String, to: String): List<String>?
+    fun createPage(script: String, events: PageEvents): PageView
+    @Composable
+    fun PageHost(page: PageView, modifier: Modifier)
+    suspend fun clearWebData()
 
     /* Görselden çeviri ve sonuç */
     suspend fun pickImage(): String?

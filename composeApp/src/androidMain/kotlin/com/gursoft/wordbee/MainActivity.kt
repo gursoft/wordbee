@@ -61,6 +61,12 @@ class MainActivity : ComponentActivity() {
 
     private fun takeShared(intent: Intent?): Boolean {
         if (intent?.action != Intent.ACTION_SEND) return false
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+        if (intent.type?.startsWith("text/") == true && !text.isNullOrBlank()) {
+            intent.action = null
+            app.openShared(text)
+            return true
+        }
         val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: return false
         intent.action = null
         app.scope.launch { platform.importImage(uri)?.let(app::translateFile) }

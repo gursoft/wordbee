@@ -43,6 +43,7 @@ object Icons {
     val Accessibility: ImageVector by lazy { icon("Accessibility", "M13.76 17.5a5 5 0 0 0-6.88-6 M18 19v-5.78a1 1 0 0 0-1.196-.98L13 13 M4.24 14.5a5 5 0 0 0 6.88 6 M5 8l2.527-2.527a1 1 0 0 1 1.091-.215l4.802 2a.5.5 0 0 1 .215.753L11.14 11.5 M15 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0") }
     val Grid2x2: ImageVector by lazy { icon("Grid2x2", "M12 3v18 M3 12h18 M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z") }
     val RefreshCw: ImageVector by lazy { icon("RefreshCw", "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5") }
+    val RotateCw: ImageVector by lazy { icon("RotateCw", "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8 M21 3v5h-5") }
     val Paperclip: ImageVector by lazy { icon("Paperclip", "M16 6l-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551") }
     val BatteryCharging: ImageVector by lazy { icon("BatteryCharging", "M11 7l-3 5h4l-3 5 M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935 M22 14v-4 M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936") }
     val Power: ImageVector by lazy { icon("Power", "M12 2v10 M18.4 6.6a9 9 0 1 1-12.77.04") }

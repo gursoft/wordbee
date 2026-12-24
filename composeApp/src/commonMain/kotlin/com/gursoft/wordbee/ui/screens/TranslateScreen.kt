@@ -70,6 +70,8 @@ fun TranslateScreen(app: AppState) {
                     if (app.working) t("Çevriliyor", "Translating") else t("Fotoğraftan çevir", "Translate a photo"),
                     Modifier.fillMaxWidth(), Tone.Plain, Icons.Image, busy = app.working,
                 ) { app.translatePicture() }
+                Spacer(Modifier.height(10.dp))
+                Action(t("Web sayfasında gez", "Browse a web page"), Modifier.fillMaxWidth(), Tone.Plain, Icons.Globe) { app.open(Screen.Web) }
             }
             Spacer(Modifier.height(10.dp))
             StatusRow(app)

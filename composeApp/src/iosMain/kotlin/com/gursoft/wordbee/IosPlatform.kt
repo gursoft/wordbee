@@ -1,12 +1,20 @@
 package com.gursoft.wordbee
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitView
 import com.gursoft.wordbee.data.Languages
 import com.gursoft.wordbee.platform.Attachment
 import com.gursoft.wordbee.platform.ModelState
 import com.gursoft.wordbee.platform.Os
+import com.gursoft.wordbee.platform.PageEvents
+import com.gursoft.wordbee.platform.PageView
 import com.gursoft.wordbee.platform.Platform
 import com.gursoft.wordbee.platform.TranslationOutcome
 import com.gursoft.wordbee.platform.TranslationResult
@@ -19,11 +27,15 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
+import platform.UIKit.UIView
 import platform.posix.memcpy
 import kotlin.coroutines.resume
 
 interface StringCallback { fun onResult(value: String?) }
 interface BoolCallback { fun onResult(ok: Boolean) }
+
+/** Swift: BeePage.swift */
+interface IosPage : PageView { fun view(): UIView }
 
 /** Swift'te yazılan yerel işler: iosApp/iosApp/NativeBridge.swift bu arayüzü uygular. */
 interface IosNative {
@@ -41,6 +53,12 @@ interface IosNative {
     fun download(engine: String, from: String, to: String, done: BoolCallback)
     fun installed(engine: String, done: StringCallback)
     fun deleteModel(lang: String, done: BoolCallback)
+
+    fun identify(text: String, done: StringCallback)
+    /** Çeviriler aynı sırayla JSON dizisi olarak döner; olmazsa null */
+    fun translateTexts(texts: List<String>, engine: String, from: String, to: String, done: StringCallback)
+    fun createPage(script: String, events: PageEvents): IosPage
+    fun clearWebData(done: BoolCallback)
 
     fun pickImage(done: StringCallback)
     /** TranslationResult JSON'u ya da "error:kod" */
@@ -91,6 +109,28 @@ class IosPlatform(private val native: IosNative) : Platform {
     override fun requestNotify() {}
     override fun startBubble() {}
     override fun stopBubble() {}
+
+    override suspend fun identify(text: String): String? = string { native.identify(text, it) }
+
+    override suspend fun translateTexts(texts: List<String>, engine: String, from: String, to: String): List<String>? =
+        string { native.translateTexts(texts, engine, from, to, it) }?.let { Json.decodeFromString<List<String>>(it) }?.takeIf { it.size == texts.size }
+
+    override fun createPage(script: String, events: PageEvents): PageView = native.createPage(script, events)
+
+    @OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
+    @Composable
+    override fun PageHost(page: PageView, modifier: Modifier) {
+        val web = page as IosPage
+        // Dokunuşlar gecikmeden sayfaya gider
+        key(web) {
+            UIKitView(
+                factory = { web.view().also { it.removeFromSuperview() } }, modifier = modifier,
+                properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = true),
+            )
+        }
+    }
+
+    override suspend fun clearWebData() { bool { native.clearWebData(it) } }
 
     override suspend fun pickImage(): String? = string { native.pickImage(it) }
 

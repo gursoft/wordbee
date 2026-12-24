@@ -52,6 +52,24 @@ final class NativeBridge: NSObject, IosNative {
 
     func deleteModel(lang: String, done: BoolCallback) { reply(done) { await GoogleLanguages.shared.delete(lang) } }
 
+    func identify(text: String, done: StringCallback) { reply(done) { Code.identify(text) } }
+
+    func translateTexts(texts: [String], engine: String, from: String, to: String, done: StringCallback) {
+        reply(done) {
+            do {
+                let out: [String]
+                if engine == "apple" { out = try await AppleLanguages.translate(texts, from, to) }
+                else { out = try await GoogleLanguages.shared.translate(texts, from, to) }
+                return String(data: try JSONEncoder().encode(out), encoding: .utf8)
+            } catch { return nil }
+        }
+    }
+
+    // MARK: Tarayıcı
+
+    func createPage(script: String, events: PageEvents) -> IosPage { BeePage(script: script, events: events) }
+    func clearWebData(done: BoolCallback) { reply(done) { await BeePage.clearData(); return true } }
+
     private func reply(_ done: StringCallback, _ work: @escaping () async -> String?) {
         Task { let v = await work(); await MainActor.run { done.onResult(value: v) } }
     }
