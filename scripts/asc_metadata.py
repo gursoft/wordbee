@@ -54,19 +54,20 @@ must("İçerik hakları", *api("PATCH", f"/v1/apps/{APP_ID}", {"data": {"type": 
      "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}}))
 
 st, res = api("GET", f"/v1/apps/{APP_ID}/appStoreVersions?filter[platform]=IOS&limit=10")
+LIVE = any(v["attributes"]["appStoreState"] == "READY_FOR_SALE" for v in res.get("data", []))  # satıştaki uygulamanın güncellemesi
 editable = [v for v in res.get("data", []) if v["attributes"]["appStoreState"] in
             ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")]
 if editable:
     VER = editable[0]["id"]
 else:
     st, res = api("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
-        "attributes": {"platform": "IOS", "versionString": "1.0.0"},
+        "attributes": {"platform": "IOS", "versionString": META["version"]},
         "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}}}})
     must("Sürüm oluştur", st, res); VER = res["data"]["id"]
 print("Version", VER)
 
 must("Sürüm bilgileri", *api("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER,
-     "attributes": {"copyright": META["copyright"], "releaseType": "AFTER_APPROVAL", "versionString": "1.0.0"}}}))
+     "attributes": {"copyright": META["copyright"], "releaseType": "AFTER_APPROVAL", "versionString": META["version"]}}}))
 
 # ---- App Info: kategori, ad, alt başlık, gizlilik ----
 st, res = api("GET", f"/v1/apps/{APP_ID}/appInfos")
@@ -88,7 +89,7 @@ for loc, m in META["localizations"].items():
         must(f"Uygulama bilgisi {loc} (yeni)", *api("POST", "/v1/appInfoLocalizations", {"data": {"type": "appInfoLocalizations",
              "attributes": dict(attrs, locale=loc), "relationships": {"appInfo": {"data": {"type": "appInfos", "id": INFO}}}}}))
 
-# ---- Yaş derecelendirmesi: hepsi yok ----
+# ---- Yaş derecelendirmesi: tarayıcı yüzünden sınırsız web erişimi var, gerisi yok ----
 st, res = api("GET", f"/v1/appInfos/{INFO}/ageRatingDeclaration")
 if st == 200 and res.get("data"):
     AGE = res["data"]["id"]
@@ -96,7 +97,7 @@ if st == 200 and res.get("data"):
     attrs = {}
     for k, v in cur.items():
         if isinstance(v, bool):
-            attrs[k] = False
+            attrs[k] = k == "unrestrictedWebAccess"
         elif isinstance(v, str) or v is None:
             if k in ("kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "gracRatingClassificationNumber"):
                 continue
@@ -115,6 +116,7 @@ if st == 200 and res.get("data"):
             elif k in attrs: attrs.pop(k); fixed = True
         if not fixed: break
     must("Yaş derecelendirmesi", st, res)
+    print("Sınırsız web erişimi:", (res.get("data") or {}).get("attributes", {}).get("unrestrictedWebAccess"))
     if os.environ.get("ONLY_AGE"):
         print(json.dumps(attrs, indent=1)); sys.exit(0)
 
@@ -124,6 +126,7 @@ ver_locs = {l["attributes"]["locale"]: l["id"] for l in res.get("data", [])}
 for loc, m in META["localizations"].items():
     attrs = {"description": m["description"], "keywords": m["keywords"], "promotionalText": m["promotionalText"],
              "supportUrl": META["supportUrl"], "marketingUrl": META["marketingUrl"]}
+    if LIVE: attrs["whatsNew"] = m["whatsNew"]
     if loc in ver_locs:
         LID = ver_locs[loc]
         must(f"Açıklama {loc}", *api("PATCH", f"/v1/appStoreVersionLocalizations/{LID}",
@@ -180,7 +183,7 @@ else:
          "attributes": rv, "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": VER}}}}}))
 
 # ---- En son geçerli derleme ----
-st, res = api("GET", f"/v1/builds?filter[app]={APP_ID}&filter[processingState]=VALID&sort=-uploadedDate&limit=1")
+st, res = api("GET", f"/v1/builds?filter[app]={APP_ID}&filter[preReleaseVersion.version]={META['version']}&filter[processingState]=VALID&sort=-uploadedDate&limit=1")
 if res.get("data"):
     B = res["data"][0]
     print("Derleme:", B["attributes"]["version"], B["attributes"].get("uploadedDate"))
@@ -190,8 +193,8 @@ else:
     problems.append("Geçerli derleme bulunamadı")
 
 # ---- Fiyat (metadata.json price_usd) ----
-if "price_usd" not in META:
-    print("Fiyat belirlenmedi, atlandı")
+if LIVE or "price_usd" not in META:
+    print("Fiyata dokunulmadı")
     print("\nSorunlar:" if problems else "\nTümü tamam", *problems, sep="\n- "); sys.exit(0)
 st, res = api("GET", f"/v1/apps/{APP_ID}/appPricePoints?filter[territory]=USA&limit=200")
 PRICE = float(META.get("price_usd", "0"))
